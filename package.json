@@ -1,0 +1,16 @@
+{
+  "name": "bbb-wrapped",
+  "version": "1.0.0",
+  "description": "Your BuiltByBit year as a creator, built out of blocks and mildly insulting. Runs on your own computer.",
+  "type": "module",
+  "bin": { "bbb-wrapped": "bin/cli.js" },
+  "files": ["bin", "lib", "public"],
+  "scripts": {
+    "start": "node bin/cli.js",
+    "demo": "node bin/cli.js --demo",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18.17" },
+  "keywords": ["builtbybit", "wrapped", "creator", "stats"],
+  "license": "MIT"
+}

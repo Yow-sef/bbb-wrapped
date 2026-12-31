@@ -1,0 +1,18 @@
+export const COLORS = {
+  ink: '#170f2e',
+  snow: '#f7faff',
+  lapis: '#2746e8',
+  sky: '#8fd3ff',
+  grass: '#4cb944',
+  moss: '#2c7a33',
+  redstone: '#d9331f',
+  gold: '#ffc31f',
+  orange: '#ff7a1a',
+  grape: '#4a1fb8',
+  lilac: '#b79bff',
+  pink: '#ff9bd2',
+  sand: '#f2d08a',
+  wood: '#8a5630',
+  stone: '#9aa6b8',
+  slate: '#4b5a72',
+};

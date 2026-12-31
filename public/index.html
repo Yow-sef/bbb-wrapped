@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BuiltByBit Wrapped</title>
+  <meta name="description" content="Your BuiltByBit year as a creator, built out of blocks and mildly insulting.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/dela-gothic-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="tags" aria-hidden="true"></div>
+
+  <main id="start" class="panel">
+    <h1>Your BuiltByBit year, roasted</h1>
+    <p>Sales, fees, dry spells and the review you still think about. For creators.</p>
+    <form id="form" autocomplete="off">
+      <label for="key">Your private API key</label>
+      <input id="key" type="password" spellcheck="false" autocomplete="off" required aria-describedby="key-help problem">
+      <p id="key-help">Get it from your <a href="https://builtbybit.com/account/api" target="_blank" rel="noreferrer">BuiltByBit API settings</a>. You need Ultimate.</p>
+      <div class="row">
+        <button class="primary" type="submit">Roast my year</button>
+        <label for="year">Year</label>
+        <select id="year"></select>
+      </div>
+      <p id="problem" role="alert"></p>
+    </form>
+    <div id="hosted" hidden>
+      <p>This is the demo. To see your own year, run this on your computer. It needs <a href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a>.</p>
+      <code id="command">npm start</code>
+    </div>
+    <button id="demo" class="quiet" type="button">Try it with fake data</button>
+    <p class="small">Your key stays on this computer and is never saved. Buyer names are never loaded.</p>
+  </main>
+
+  <main id="loading" class="panel" hidden>
+    <h1 id="loading-title">Asking BuiltByBit nicely</h1>
+    <p id="loading-joke" aria-live="polite"></p>
+    <ul id="steps"></ul>
+    <button id="cancel" class="quiet" type="button">Cancel</button>
+  </main>
+
+  <main id="story" hidden>
+    <div id="bar" aria-hidden="true"></div>
+    <article id="slide" aria-live="polite"></article>
+    <nav aria-label="Story">
+      <button id="back" type="button">Back</button>
+      <button id="next" class="primary" type="button">Next</button>
+      <button id="auto" type="button" aria-pressed="false">Autoplay</button>
+      <button id="sound" type="button" aria-pressed="true">Sound</button>
+    </nav>
+  </main>
+</body>
+</html>
