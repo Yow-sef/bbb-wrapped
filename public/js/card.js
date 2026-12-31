@@ -1,52 +1,45 @@
 import { PERSONALITIES } from './slides.js';
-import { SPRITES } from './sprites.js';
-import { sprite } from './scenes.js';
-import { COLORS as C } from './colors.js';
+import { showcase } from './worlds.js';
+import { MOODS } from './moods.js';
 import { MONTHS, hourName, money, whole } from './format.js';
 
 const W = 1080;
 const H = 1350;
-const EDGE = 72;
-
-function flatSprite(name, w, h) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-  const context = canvas.getContext('2d');
-  const rows = SPRITES[name];
-  const size = Math.floor(Math.min(w / rows[0].length, h / rows.length) * 0.9);
-  rows.forEach((row, y) => row.forEach((color, x) => {
-    if (!color) return;
-    context.fillStyle = color;
-    context.fillRect((w - row.length * size) / 2 + x * size, (h - rows.length * size) / 2 + y * size, size - 2, size - 2);
-  }));
-  return canvas;
-}
+const EDGE = 64;
 
 export async function drawCard(canvas, stats, stage, { showMoney }) {
-  await Promise.all([document.fonts.load('400 60px Dela'), document.fonts.load('700 34px Familjen')]);
+  await Promise.all([document.fonts.load('900 extra-condensed 60px Archivo'), document.fonts.load('600 30px Archivo')]);
   canvas.width = W;
   canvas.height = H;
   const context = canvas.getContext('2d');
   const self = PERSONALITIES[stats.personality];
-  const ink = self.bg === C.lapis ? C.snow : C.ink;
+  const sky = MOODS[self.mood].sky;
 
-  const fit = (text, size, font, width, weight = 400) => {
-    do { context.font = `${weight} ${size}px ${font}`; } while (context.measureText(text).width > width && --size > 14);
+  if (stage) {
+    context.drawImage(stage.snapshot({ ...showcase(stats.personality, self.mood), beams: [] }, W, H, { x: 60, y: 150, w: 960, h: 760 }), 0, 0);
+  } else {
+    const gradient = context.createLinearGradient(0, 0, 0, H);
+    sky.forEach((color, i) => gradient.addColorStop(i / 2, color));
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, W, H);
+  }
+  const shade = context.createLinearGradient(0, 640, 0, H);
+  shade.addColorStop(0, 'rgb(27 22 48 / 0)');
+  shade.addColorStop(0.36, 'rgb(27 22 48 / .82)');
+  shade.addColorStop(1, 'rgb(27 22 48 / .97)');
+  context.fillStyle = shade;
+  context.fillRect(0, 640, W, H - 640);
+
+  const write = (text, x, y, size, width, { weight = 900, stretch = 'extra-condensed', color = '#fff' } = {}) => {
+    do { context.font = `${weight} ${stretch} ${size}px Archivo, "Arial Narrow", sans-serif`; } while (context.measureText(text).width > width && --size > 14);
+    context.fillStyle = color;
+    context.fillText(text, x, y);
   };
-
-  context.fillStyle = self.bg;
-  context.fillRect(0, 0, W, H);
-  context.fillStyle = ink;
-  context.textBaseline = 'alphabetic';
-
-  const heading = `${stats.name}'s ${stats.year}`;
-  fit(heading, 54, 'Dela, "Arial Black", sans-serif', W - EDGE * 2);
-  context.fillText(heading, EDGE, 120);
-
-  const art = stage ? stage.snapshot(sprite(stats.personality, { depth: 3 }), 900, 600) : flatSprite(stats.personality, 900, 600);
-  context.drawImage(art, (W - 900) / 2, 150);
-
-  fit(self.name, 84, 'Dela, "Arial Black", sans-serif', W - EDGE * 2);
-  context.fillText(self.name, EDGE, 850);
+  context.shadowColor = 'rgb(27 22 48 / .45)';
+  context.shadowBlur = 24;
+  write(`${stats.name}'s ${stats.year}`, EDGE, 116, 72, W - EDGE * 2);
+  write(self.name, EDGE - 4, 950, 190, W - EDGE * 2);
+  context.shadowBlur = 0;
 
   const facts = [
     ['Sales', whole(stats.count)],
@@ -56,15 +49,12 @@ export async function drawCard(canvas, stats, stage, { showMoney }) {
     stats.top[0] ? ['Bestseller', stats.top[0].title] : null,
     stats.drought ? ['Longest dry spell', `${whole(stats.drought.days)} day${stats.drought.days === 1 ? '' : 's'}`] : null,
   ].filter(Boolean);
+  const columns = [[0, 270], [310, 330], [680, 272]];
   facts.forEach(([label, value], i) => {
-    const x = EDGE + (i % 2) * 480;
-    const y = 935 + Math.floor(i / 2) * 118;
-    context.font = '500 32px Familjen, sans-serif';
-    context.fillText(label, x, y);
-    fit(value, 46, 'Dela, "Arial Black", sans-serif', 440);
-    context.fillText(value, x, y + 50);
+    const [x, width] = columns[i % 3];
+    const y = 1026 + Math.floor(i / 3) * 124;
+    write(label, EDGE + x, y, 27, width, { weight: 600, stretch: 'normal', color: '#cfc8e6' });
+    write(value, EDGE + x, y + 58, 60, width, { color: i ? '#fff' : '#ffc531' });
   });
-
-  context.font = '500 28px Familjen, sans-serif';
-  context.fillText('BuiltByBit Wrapped, an unofficial fan project', EDGE, H - 52);
+  write('BuiltByBit Wrapped, an unofficial fan project', EDGE, H - 42, 24, W, { weight: 600, stretch: 'normal', color: '#a79fc4' });
 }

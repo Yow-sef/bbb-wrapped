@@ -1,24 +1,24 @@
-import { COLORS as C } from './colors.js';
 import { computeStats } from './stats.js';
 import { buildSlides } from './slides.js';
 import { createStage } from './stage.js';
 import { createSound } from './sound.js';
 import { demoData } from './demo.js';
 import { drawCard } from './card.js';
-import * as scenes from './scenes.js';
+import { castle } from './worlds.js';
+import { MOODS } from './moods.js';
 import { whole } from './format.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sound = createSound();
-const stage = createStage($('stage'), $('tags'), { calm, onLand: progress => sound.land(progress) });
+const stage = createStage($('stage'), $('tags'), { calm });
 
-const PUNCH_AFTER = 2300;
-const AUTO_AFTER = 5200;
+const SPEAK_AFTER = 2100;
+const READING_TIME = 2800;
 const STEPS = { products: 'Products', sales: 'Sales', reviews: 'Reviews', updates: 'Updates', addons: 'Addons', bundles: 'Bundles' };
 const JOKES = [
   'Their API is walking, not running. Stretch your legs.',
-  'Counting your sales by hand, apparently.',
+  'I am counting your sales by hand.',
   'You could have shipped an update by now.',
   'Somewhere a server just sighed.',
   'This is still faster than a support ticket.',
@@ -29,11 +29,11 @@ const JOKES = [
 ];
 
 let screen = 'start';
-let layout = 'side';
 let slides = [];
 let stats = null;
 let index = 0;
-let punched = true;
+let spoken = true;
+let speech = null;
 let auto = false;
 let timers = [];
 let request = null;
@@ -44,36 +44,77 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function paint(bg, ink) {
-  document.documentElement.style.setProperty('--bg', bg);
-  document.documentElement.style.setProperty('--ink', ink);
+function boxOf(id) {
+  const { x, y, width: w, height: h } = $(id).getBoundingClientRect();
+  return w ? { x, y, w, h } : null;
 }
 
 function fitStage() {
-  const w = innerWidth;
-  const h = innerHeight;
-  const tall = h >= w;
-  const region = tall
-    ? { x: w * 0.08, y: 50, w: w * 0.84, h: h * (screen === 'story' ? 0.4 : 0.25) }
-    : screen !== 'story' ? { x: Math.max(w * 0.5, 620), y: h * 0.16, w: Math.min(w * 0.44, w - 660), h: h * 0.68 }
-      : layout === 'over' ? { x: w * 0.08, y: h * 0.09, w: w * 0.84, h: h * 0.43 }
-        : { x: w * 0.5, y: h * 0.12, w: w * 0.44, h: h * 0.72 };
-  region.w = Math.max(region.w, 80);
-  stage?.resize(w, h, region);
+  stage?.resize(innerWidth, innerHeight, boxOf('frame') ?? { x: 0, y: 0, w: innerWidth, h: innerHeight }, boxOf('bit'));
+}
+
+function show(world, options) {
+  document.body.style.background = `linear-gradient(${MOODS[world.mood].sky.join(', ')})`;
+  stage?.show(world, options);
 }
 
 function open(name) {
   screen = name;
+  document.body.dataset.screen = name;
+  document.body.classList.remove('has-quotes', 'sharing');
   for (const id of ['start', 'loading', 'story']) $(id).hidden = id !== name;
   fitStage();
 }
 
+// Bit types his line out loud. The full text goes to screen readers in one piece.
+function say(text, face = 'smug', whenDone = () => {}) {
+  hush();
+  stage?.face(face);
+  const line = $('talk').firstElementChild;
+  const shown = el('span');
+  const rest = el('span', { className: 'rest', textContent: text });
+  line.replaceChildren(shown, rest);
+  $('talk').hidden = false;
+  $('said').textContent = text;
+  let at = 0;
+  const finish = () => {
+    clearTimeout(speech?.timer);
+    speech = null;
+    shown.textContent = text;
+    rest.textContent = '';
+    stage?.talk(false);
+    whenDone();
+  };
+  const type = () => {
+    at++;
+    shown.textContent = text.slice(0, at);
+    rest.textContent = text.slice(at);
+    const letter = text[at - 1];
+    const speaking = /[\p{L}\p{N}]/u.test(letter);
+    if (at % 3 === 1 && speaking) sound.blip((letter.codePointAt(0) % 7) / 7);
+    stage?.talk(speaking && at % 6 < 4);
+    if (at >= text.length) return finish();
+    speech.timer = setTimeout(type, /[.!?]/.test(letter) && text[at] === ' ' ? 320 : letter === ',' ? 160 : 30);
+  };
+  speech = { finish, timer: 0 };
+  if (calm) finish(); else type();
+}
+
+function hush() {
+  clearTimeout(speech?.timer);
+  speech = null;
+  stage?.talk(false);
+  $('talk').hidden = true;
+  $('said').textContent = '';
+}
+
 function showStart(problem = '') {
   clearTimers();
-  paint(C.lapis, C.snow);
   open('start');
   $('problem').textContent = problem;
-  stage?.show(scenes.sprite(problem ? 'tomb' : 'goblin', { depth: 3 }));
+  show(castle());
+  if (problem) say('Well, that went badly.', 'angry');
+  else say('Hi, I\'m Bit. Give me the key and I\'ll judge your whole year.', 'happy');
 }
 
 function clearTimers() {
@@ -82,9 +123,9 @@ function clearTimers() {
 }
 
 async function load(key, year) {
-  paint(C.grape, C.snow);
   open('loading');
-  const wall = done => stage?.show(scenes.progress(done, [C.pink, C.gold, C.lilac]), { quick: true });
+  show(castle(), { manual: true });
+  stage?.progress(0.08);
   const progress = {};
   let built = 0;
   let joke = Math.floor(Math.random() * JOKES.length);
@@ -92,18 +133,17 @@ async function load(key, year) {
   const startedAt = Date.now();
   $('steps').replaceChildren();
   $('loading-title').textContent = 'Asking BuiltByBit nicely';
-  wall(0);
 
-  const talk = setInterval(() => {
-    if (Date.now() > calmUntil) $('loading-joke').textContent = JOKES[joke++ % JOKES.length];
-  }, 5000);
-  $('loading-joke').textContent = JOKES[joke++ % JOKES.length];
+  const joking = setInterval(() => {
+    if (Date.now() > calmUntil) say(JOKES[joke++ % JOKES.length], ['smug', 'angry', 'sad'][joke % 3]);
+  }, 6500);
+  say(JOKES[joke++ % JOKES.length]);
 
   const update = message => {
     if (message.step === 'waiting') {
       if (message.ms < 1500) return;
       calmUntil = Date.now() + message.ms;
-      $('loading-joke').textContent = `BuiltByBit asked us to slow down. Back in ${Math.ceil(message.ms / 1000)} seconds.`;
+      say(`BuiltByBit told me to slow down. Back in ${Math.ceil(message.ms / 1000)} seconds.`, 'angry');
       return;
     }
     if (message.step === 'hello') {
@@ -121,7 +161,7 @@ async function load(key, year) {
     const total = all.reduce((sum, s) => sum + Math.max(s.total ?? 0, 50), 0);
     const done = all.reduce((sum, s) => sum + (s.finished ? Math.max(s.total ?? 0, 50) : s.done ?? 0), 0);
     const share = Math.max(built, Math.min(96, Math.floor(100 * done / total * Math.min(1, all.length / 4))));
-    if (share >= built + 4) { built = share; wall(built); }
+    if (share > built) { built = share; stage?.progress(Math.max(0.08, built / 100)); }
     const seconds = (Date.now() - startedAt) / 1000;
     if (seconds > 8 && share > 15 && share < 90) document.title = `${share}% roasted`;
   };
@@ -157,7 +197,7 @@ async function load(key, year) {
   } catch {
     showStart(request.signal.aborted ? '' : 'The app stopped answering. Check that it is still running in your terminal.');
   } finally {
-    clearInterval(talk);
+    clearInterval(joking);
     document.title = 'BuiltByBit Wrapped';
   }
 }
@@ -190,7 +230,7 @@ function sharePanel() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     status.textContent = 'Image downloaded.';
   });
-  const copy = el('button', { type: 'button', textContent: 'Copy image' });
+  const copy = el('button', { type: 'button', className: 'secondary', textContent: 'Copy image' });
   copy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': image() })]);
@@ -199,10 +239,10 @@ function sharePanel() {
       status.textContent = 'Your browser blocked copying. Use Download image.';
     }
   });
-  const again = el('button', { type: 'button', textContent: 'Watch again' });
+  const again = el('button', { type: 'button', className: 'link', textContent: 'Watch again' });
   again.addEventListener('click', () => go(0));
 
-  const panel = el('div', { className: 'share' }, el('label', {}, reveal, 'Show how much I made'), el('div', {}, download, copy, again), status);
+  const panel = el('div', { className: 'panel' }, el('label', {}, reveal, 'Show how much I made'), el('div', {}, download, copy, again), status);
   panel.addEventListener('click', event => event.stopPropagation());
   card.addEventListener('click', event => event.stopPropagation());
   return [panel, card];
@@ -210,57 +250,66 @@ function sharePanel() {
 
 function render(slide) {
   const box = $('slide');
-  box.className = slide.layout;
-  const heading = el('h2', { textContent: slide.title });
-  if (slide.spoken) heading.setAttribute('aria-label', `${slide.spoken} ${slide.title}`);
+  box.className = slide.share ? 'share' : '';
+  document.body.classList.toggle('has-quotes', Boolean(slide.quotes?.length));
+  document.body.classList.toggle('sharing', Boolean(slide.share));
+  const heading = el('h2', { className: slide.huge ? 'huge' : slide.title.length > 34 ? 'long' : '' });
+  heading.setAttribute('aria-label', slide.title);
+  slide.title.split(' ').forEach((text, i) => {
+    const word = el('span', { className: 'word', textContent: text });
+    word.style.animationDelay = `${0.15 + i * 0.07}s`;
+    heading.append(word, ' ');
+  });
   const parts = [heading];
   if (slide.text) parts.push(el('p', { className: 'text', textContent: slide.text }));
-  if (slide.list) parts.push(el('ol', {}, ...slide.list.map(([name, value], i) => el('li', {}, el('b', { textContent: i + 1 }), el('span', { textContent: name }), el('span', { textContent: value })))));
-  for (const [label, review] of slide.quotes ?? []) {
-    parts.push(el('blockquote', {}, el('p', { textContent: `${label} (${whole(review.stars)}/5)` }), el('p', { textContent: `“${review.message}”` })));
+  if (slide.list) parts.push(el('ol', { className: 'hidden' }, ...slide.list.map(line => el('li', { textContent: line }))));
+  if (slide.quotes?.length) {
+    parts.push(el('div', { className: 'quotes' }, ...slide.quotes.map(([label, review]) =>
+      el('blockquote', {}, el('p', { textContent: `${label} (${whole(review.stars)}/5)` }), el('p', { textContent: `“${review.message}”` })))));
   }
-  if (slide.punch) parts.push(el('p', { className: 'punch wait', textContent: slide.punch }));
   if (slide.share) parts.push(...sharePanel());
   box.replaceChildren(...parts);
 }
 
 function go(to) {
   clearTimers();
+  hush();
   index = Math.max(0, Math.min(to, slides.length - 1));
   const slide = slides[index];
-  layout = slide.layout;
-  paint(slide.bg, slide.ink);
-  fitStage();
   render(slide);
-  if (!slide.share || !stage) stage?.show(slide.scene);
-  $('stage').style.visibility = slide.share ? 'hidden' : '';
-  $('tags').hidden = Boolean(slide.share);
+  fitStage();
+  show(slide.built ??= slide.world());
+  sound.build();
+  stage?.face('smug');
   [...$('bar').children].forEach((segment, i) => segment.classList.toggle('on', i <= index));
   $('back').disabled = index === 0;
   $('next').hidden = $('auto').hidden = index === slides.length - 1;
-  punched = !slide.punch;
-  if (!punched) timers.push(setTimeout(punch, calm ? 600 : PUNCH_AFTER));
-  schedule();
+  spoken = false;
+  timers.push(setTimeout(speak, calm ? 500 : SPEAK_AFTER));
+  timers.push(setTimeout(() => {
+    const next = slides[index + 1];
+    if (next && stage) stage.prepare(next.built ??= next.world());
+  }, 1900));
 }
 
-function punch() {
-  if (punched) return;
-  punched = true;
-  const line = $('slide').querySelector('.punch');
-  line.classList.remove('wait');
-  line.classList.add('hit');
+function speak() {
+  if (spoken) return;
+  spoken = true;
+  const slide = slides[index];
   sound.punch();
-  const { after } = slides[index];
-  if (after) stage?.show(after); else stage?.hop();
+  stage?.wave();
+  if (slide.after) stage?.show(slide.after(), { still: true });
+  say(slide.punch, slide.face, schedule);
 }
 
 function schedule() {
-  if (auto && index < slides.length - 1) timers.push(setTimeout(() => go(index + 1), PUNCH_AFTER + AUTO_AFTER));
+  if (auto && screen === 'story' && index < slides.length - 1) timers.push(setTimeout(() => go(index + 1), READING_TIME));
 }
 
 function forward() {
   sound.wake();
-  if (!punched) return punch();
+  if (!spoken) return speak();
+  if (speech) return speech.finish();
   if (index < slides.length - 1) go(index + 1);
 }
 
@@ -296,10 +345,7 @@ $('sound').addEventListener('click', () => $('sound').setAttribute('aria-pressed
 $('auto').addEventListener('click', () => {
   auto = !auto;
   $('auto').setAttribute('aria-pressed', auto);
-  if (auto && punched) return go(index + 1);
-  clearTimers();
-  if (!punched) timers.push(setTimeout(punch, PUNCH_AFTER));
-  schedule();
+  if (auto && spoken && !speech) go(index + 1);
 });
 addEventListener('keydown', event => {
   if (screen !== 'story' || event.metaKey || event.ctrlKey || event.altKey) return;

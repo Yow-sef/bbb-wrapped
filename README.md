@@ -2,13 +2,19 @@
 
 Your year as a BuiltByBit creator, built out of blocks and mildly insulting.
 
-![A few slides from the demo](docs/preview.png)
+![A few slides from the demo](docs/preview.jpg)
 
 It shows your sales, what you kept, your best day, the product nobody bought, your most loyal buyer (no name), the fees, your longest dry spell, your reviews and your creator personality. At the end you get an image to share.
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 18.17 or newer. There is nothing to install after that.
+You need [Node.js](https://nodejs.org) 18.17 or newer. Then run:
+
+```
+npx github:Yow-sef/bbb-wrapped
+```
+
+Or without npx:
 
 1. Download this repository (**Code > Download ZIP**) and unzip it, or clone it.
 2. Open a terminal in the folder and run:
@@ -48,7 +54,9 @@ Options: `--port <n>`, `--no-open`, `--demo`. With npm, put `--` first: `npm sta
 There's no build step and no dependencies to install. `npm test` runs the tests.
 
 - `public/js/slides.js`: the slides and every joke
-- `public/js/sprites.js`: the block characters, drawn as text
+- `public/js/worlds.js`: the islands
+- `public/js/characters.js`: the host and the creator personalities
+- `public/js/stage.js`: camera, light and animation
 - `public/js/stats.js`: the math
 - `lib/collect.js`: everything that touches the BuiltByBit API
 
@@ -56,4 +64,4 @@ New roasts are very welcome.
 
 ## License
 
-[MIT](LICENSE). Not affiliated with BuiltByBit. Includes [three.js](https://threejs.org) (MIT) and the fonts Dela Gothic One and Familjen Grotesk (OFL).
+[MIT](LICENSE). Not affiliated with BuiltByBit. Includes [three.js](https://threejs.org) (MIT) and the font Archivo (OFL).
